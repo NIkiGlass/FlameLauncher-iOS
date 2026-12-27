@@ -105,10 +105,8 @@ targets:
         type: folder
       # 앱 아이콘과 UI 아이콘. 안드로이드 res/ 에서 옮겨왔다.
       - path: Resources/Assets.xcassets
-      # CurseForge API 키. 저장소에는 없고(.gitignore) 각자 로컬에 둔다 —
-      # 안드로이드의 local.properties 와 같은 역할이다. 없으면 CurseForge 검색만 꺼진다.
-      - path: Resources/Secrets.plist
-        optional: true
+      # Fork: no Resources/Secrets.plist (CurseForge key). Xcode fails when a listed file is
+      # absent, even with `optional: true`. Without it only CurseForge search is off.
       # iOS 26 디버거 보조 JIT 스크립트. StikDebug 이 이걸 읽어서 JVM 의 brk 트랩을
       # 처리하고 RX 영역을 대신 할당해 준다 (Amethyst-iOS, GPL-3.0).
       - path: Resources/UniversalJIT26.js
