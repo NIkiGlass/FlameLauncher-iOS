@@ -21,7 +21,8 @@ jobs:
         include:
           # Same Xcode as the official 2.0.0 app, but these Macs are often unavailable.
           - { runner: xcode-27, xcode: "27.3" }
-          - { runner: macos-26, xcode: "26.6" }
+          # Intel, because GitHub is short of arm64 Macs. It still compiles for arm64 iPads.
+          - { runner: macos-26-intel, xcode: "26.6" }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     env:
