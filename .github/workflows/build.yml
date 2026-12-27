@@ -1,0 +1,79 @@
+name: Build iPad app
+
+on:
+  push:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      # The Xcode version the official 2.0.0 app was built with.
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install XcodeGen
+        run: |
+          curl -sSL --fail --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch prebuilt libraries
+        run: bash Scripts/ci/fetch-prebuilt.sh "$RUNNER_TEMP/official.ipa"
+
+      - name: Build the Online LAN placeholder
+        run: |
+          xcrun -sdk iphoneos clang -target arm64-apple-ios17.0 -Wall -Werror \
+            -c Scripts/ci/terracotta_stub.c -o "$RUNNER_TEMP/terracotta_stub.o"
+          xcrun -sdk iphoneos libtool -static -o Runtime/Terracotta/libterracotta.a "$RUNNER_TEMP/terracotta_stub.o"
+
+      - name: Compile
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodegen generate
+          xcodebuild build -project FlameLauncher.xcodeproj -scheme FlameLauncher \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > build.log 2>&1 \
+            || { grep -E 'error:|ld: |Undefined symbols|BUILD FAILED' build.log | sort -u | head -80; tail -40 build.log; exit 1; }
+          tail -3 build.log
+
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/FlameLauncher.app Payload/
+          # The JVM and LWJGL look these up in the executable at run time.
+          nm -gU Payload/FlameLauncher.app/FlameLauncher > symbols.txt
+          grep -q ' T _main$' symbols.txt
+          grep -c ' _pojav' symbols.txt
+          zip -qry FlameTouch.ipa Payload
+          python3 Scripts/ci/check_ipa.py FlameTouch.ipa "$RUNNER_TEMP/official.ipa"
+          shasum -a 256 FlameTouch.ipa
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FlameTouch.ipa
+          path: FlameTouch.ipa
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7

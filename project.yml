@@ -16,8 +16,8 @@ settings:
     SWIFT_VERSION: "5.9"
     MARKETING_VERSION: "2.0.0"
     CURRENT_PROJECT_VERSION: "3"
-    # 개인 Apple ID 팀. AltStore 가 갱신을 맡을 수 있고, 사이드로드 서명과 일관된다.
-    DEVELOPMENT_TEAM: H3YJYXT6VK
+    # Fork: no signing team. CI builds an unsigned IPA and the sideloading tool signs it.
+    DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
 
 targets:
@@ -127,7 +127,7 @@ targets:
     info:
       path: Resources/Info.plist
       properties:
-        CFBundleDisplayName: FlameLauncher
+        CFBundleDisplayName: Flame Touch
         UIAppFonts: [Galmuri11.ttf, Galmuri11-Bold.ttf, Galmuri9.ttf]
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
@@ -179,7 +179,9 @@ targets:
             CFBundleURLSchemes: [flamelauncher]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: kr.co.donghyun.flamelauncher
+        # Fork: own ID, so it installs next to the official app.
+        # The executable must stay "FlameLauncher": the patched LWJGL opens it by that name.
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.nikiglass.flametouch
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         # ⚠️ `entitlements:` 키를 쓰지 않고 빌드 설정으로 직접 가리킨다.
@@ -299,7 +301,7 @@ targets:
       - target: FlameLauncher
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: kr.co.donghyun.flamelauncher.tests
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.nikiglass.flametouch.tests
         GENERATE_INFOPLIST_FILE: YES
 
   # 데스크톱 OpenGL → MetalANGLE shim. LWJGL 이 dlopen 으로 여는 별도 dylib 이어야 한다.

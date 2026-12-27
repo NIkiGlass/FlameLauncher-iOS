@@ -1,3 +1,9 @@
+> **This is an unofficial, modified fork** of
+> [FlameLauncher for iOS](https://github.com/FlameLaunchers/FlameLauncher-iOS) by Donghyun Yang.
+> It adds a GitHub Actions build and is where Bedrock-style touch controls are being developed.
+> It installs as "Flame Touch" with its own app ID. Online LAN is not included in these builds.
+> Please don't report this fork's problems to the original project.
+
 <div align="center">
 
 # 🔥 FlameLauncher for iOS
