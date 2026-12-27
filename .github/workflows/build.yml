@@ -14,11 +14,19 @@ concurrency:
 
 jobs:
   build:
-    runs-on: xcode-27
+    name: Xcode ${{ matrix.xcode }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Same Xcode as the official 2.0.0 app, but these Macs are often unavailable.
+          - { runner: xcode-27, xcode: "27.3" }
+          - { runner: macos-26, xcode: "26.6" }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     env:
-      # The Xcode version the official 2.0.0 app was built with.
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+      IPA: FlameTouch-xcode${{ matrix.xcode }}.ipa
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -58,14 +66,14 @@ jobs:
           nm -gU Payload/FlameLauncher.app/FlameLauncher > symbols.txt
           grep -q ' T _main$' symbols.txt
           grep -c ' _pojav' symbols.txt
-          zip -qry FlameTouch.ipa Payload
-          python3 Scripts/ci/check_ipa.py FlameTouch.ipa "$RUNNER_TEMP/official.ipa"
-          shasum -a 256 FlameTouch.ipa
+          zip -qry "$IPA" Payload
+          python3 Scripts/ci/check_ipa.py "$IPA" "$RUNNER_TEMP/official.ipa"
+          shasum -a 256 "$IPA"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: FlameTouch.ipa
-          path: FlameTouch.ipa
+          name: ${{ env.IPA }}
+          path: ${{ env.IPA }}
           archive: false
           if-no-files-found: error
           retention-days: 14
@@ -73,7 +81,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: build-log
+          name: build-log-xcode${{ matrix.xcode }}
           path: build.log
           if-no-files-found: ignore
           retention-days: 7
