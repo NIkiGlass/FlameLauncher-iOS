@@ -7,7 +7,10 @@ enum Joystick {
     /// 각도를 8방위로 양자화해 W/A/S/D 조합을 만든다.
     /// 화면 좌표계라 위쪽이 -y — 각도 0 은 오른쪽(D)이다.
     static func keys(forAngle angle: CGFloat) -> Set<Int> {
-        let sector = Int(((angle + .pi * 2 + .pi / 8) / (.pi / 4)).rounded(.down)) % 8
+        // In steps: Xcode 26 on Intel times out type-checking this as one expression.
+        let eighth: CGFloat = .pi / 4
+        let shifted: CGFloat = angle + 2 * CGFloat.pi + eighth / 2
+        let sector = Int((shifted / eighth).rounded(.down)) % 8
         switch sector {
         case 0: return [d]
         case 1: return [d, s]
