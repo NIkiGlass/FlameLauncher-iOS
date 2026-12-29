@@ -53,6 +53,8 @@ bool flame_sdl_sendMouseButton(int glfwButton, int action);
 bool flame_sdl_sendCursorPos(int mode, double x, double y);
 bool flame_sdl_sendScroll(double dx, double dy);
 int flame_sdl_isGrabbing(void);
+bool flame_sdl_touchModActive(void);
+void flame_sdl_sendFinger(uint64_t finger, int phase, float x, float y);
 
 /// 첫 호출에서 저장해 둔 JLI 진입점과 인자.
 ///
@@ -461,6 +463,12 @@ void FlameNativeSendCursorPos(int mode, double x, double y) {
 void FlameNativeSendScroll(double dx, double dy) {
     if (flame_sdl_sendScroll(dx, dy)) return;
     CallbackBridge_nativeSendScroll(dx, dy);
+}
+
+bool FlameNativeTouchModActive(void) { return flame_sdl_touchModActive(); }
+
+void FlameNativeSendFinger(unsigned long long finger, int phase, float x, float y) {
+    flame_sdl_sendFinger(finger, phase, x, y);
 }
 
 void FlameNativePauseGame(void) {

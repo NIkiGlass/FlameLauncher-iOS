@@ -86,6 +86,11 @@ class MinecraftSurfaceView: UIView {
     private static let longPressDelay: TimeInterval = 0.5
 
     private var activeTouch: UITouch?
+    /// Fingers that belong to the TouchController mod, with the id each was sent under.
+    /// A finger is assigned when it lands and stays with the mod until it lifts, even if a
+    /// menu opens in between. Otherwise the mod would never see it lift.
+    private var modFingers: [ObjectIdentifier: UInt64] = [:]
+    private var nextFinger: UInt64 = 1
     private var downPoint: CGPoint = .zero
     private var lastPoint: CGPoint = .zero
     private var isDragging = false
@@ -197,7 +202,32 @@ class MinecraftSurfaceView: UIView {
 
     // MARK: - 터치
 
+    private func sendModFinger(_ id: UInt64, _ phase: FingerPhase, _ touch: UITouch) {
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        let point = touch.location(in: self)
+        runtime.sendFinger(id, phase, x: point.x / bounds.width, y: point.y / bounds.height)
+    }
+
+    /// Lifts any of these fingers that belong to the mod.
+    private func endModFingers(_ touches: Set<UITouch>, _ phase: FingerPhase) {
+        for touch in touches {
+            guard let id = modFingers.removeValue(forKey: ObjectIdentifier(touch)) else { continue }
+            sendModFinger(id, phase, touch)
+        }
+    }
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        // In a world, the TouchController mod handles every finger itself. Menus keep the
+        // cursor behaviour below, because the mod ignores touches while a screen is open.
+        if runtime.isGrabbing, runtime.touchModActive {
+            for touch in touches {
+                modFingers[ObjectIdentifier(touch)] = nextFinger
+                sendModFinger(nextFinger, .down, touch)
+                nextFinger += 1
+            }
+            return
+        }
+
         // 첫 손가락만 카메라/클릭을 담당한다. 이미 활성 포인터가 있으면 무시.
         guard activeTouch == nil, let touch = touches.first else { return }
         activeTouch = touch
@@ -227,6 +257,9 @@ class MinecraftSurfaceView: UIView {
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for touch in touches {
+            if let id = modFingers[ObjectIdentifier(touch)] { sendModFinger(id, .moved, touch) }
+        }
         guard let touch = activeTouch, touches.contains(touch) else { return }
         let point = touch.location(in: self)
         defer { lastPoint = point }
@@ -260,6 +293,7 @@ class MinecraftSurfaceView: UIView {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        endModFingers(touches, .up)
         guard let touch = activeTouch, touches.contains(touch) else { return }
         cancelLongPress()
         defer { activeTouch = nil }
@@ -293,6 +327,8 @@ class MinecraftSurfaceView: UIView {
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        endModFingers(touches, .cancelled)
+        guard let touch = activeTouch, touches.contains(touch) else { return }
         cancelLongPress()
         // 끌던 중 취소되면 버튼이 눌린 채로 남는다 — 반드시 떼준다.
         if guiDragging {

@@ -94,6 +94,10 @@ void FlameNativeSendMouseButton(int button, int action, int mods);
 /// @param mode 0=절대좌표(메뉴) 1=상대델타(인게임)
 void FlameNativeSendCursorPos(int mode, double x, double y);
 void FlameNativeSendScroll(double dx, double dy);
+/// True while the TouchController mod is running and switched on (26.3+ only).
+bool FlameNativeTouchModActive(void);
+/// phase: 0 = down, 1 = moved, 2 = up, 3 = cancelled. x and y run from 0 to 1.
+void FlameNativeSendFinger(unsigned long long finger, int phase, float x, float y);
 
 /// 게임에 ESC 를 보내 일시정지시킨다(앱이 백그라운드로 갈 때).
 void FlameNativePauseGame(void);

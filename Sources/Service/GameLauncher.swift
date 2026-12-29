@@ -507,6 +507,9 @@ struct GameLauncher {
         var env = renderer.environment
         env["POJAV_NATIVEDIR"] = frameworks
         env["HOME"] = Paths.external.path
+        // Makes the TouchController mod read touches from SDL (flame_sdl_sendFinger). Without it the
+        // mod looks for a native iOS bridge that this app does not have.
+        env["TOUCHCONTROLLER_PREFER_SDL_PLATFORM"] = "1"
         // 26.3 은 SDL 이 게임 창과 그 뷰 컨트롤러를 따로 만든다. 힌트가 없으면 SDL 은 창 크기로
         // 방향을 정해(세로로 긴 순간이 있으면 세로 허용) 앱의 가로 고정과 어긋날 수 있다.
         env["SDL_ORIENTATIONS"] = "LandscapeLeft LandscapeRight"

@@ -29,10 +29,14 @@ protocol JavaRuntime: AnyObject {
     /// 인게임(grab)이면 델타로, 메뉴면 절대좌표로 해석된다.
     func sendCursorPos(_ x: Double, _ y: Double, relative: Bool)
     func sendScroll(_ dx: Double, _ dy: Double)
+    /// One finger for the TouchController mod. `x` and `y` run from 0 to 1.
+    func sendFinger(_ id: UInt64, _ phase: FingerPhase, x: Double, y: Double)
     func setScreenSize(_ width: Int, _ height: Int)
 
     /// 게임이 마우스를 잡고 있는지(=인게임). false 면 메뉴/인벤토리.
     var isGrabbing: Bool { get }
+    /// Whether the TouchController mod is running and wants the raw touches.
+    var touchModActive: Bool { get }
     /// 네이티브가 실제 스왑 수로 계산한 FPS. 아직 한 프레임도 안 나왔으면 -1.
     var fps: Int { get }
     /// jetsam 까지 남은 여유(MB). 모르면 -1.
@@ -45,6 +49,11 @@ protocol JavaRuntime: AnyObject {
     /// 앱이 백그라운드로 갈 때 게임을 일시정지시킨다.
     func pause()
     func stop()
+}
+
+/// Matches the `phase` argument of `FlameNativeSendFinger`.
+enum FingerPhase: Int32 {
+    case down = 0, moved, up, cancelled
 }
 
 /// 실행 조건이 갖춰졌으면 실제 런타임, 아니면 스텁.
@@ -107,6 +116,7 @@ final class NativeJavaRuntime: JavaRuntime {
     var unavailableReason: String { "" }
 
     var isGrabbing: Bool { FlameNativeIsGrabbing() }
+    var touchModActive: Bool { FlameNativeTouchModActive() }
     var fps: Int { Int(FlameNativeCurrentFPS()) }
     var availableMemoryMb: Int { Int(FlameNativeAvailableMemoryMB()) }
 
@@ -192,6 +202,10 @@ final class NativeJavaRuntime: JavaRuntime {
 
     func sendScroll(_ dx: Double, _ dy: Double) { FlameNativeSendScroll(dx, dy) }
 
+    func sendFinger(_ id: UInt64, _ phase: FingerPhase, x: Double, y: Double) {
+        FlameNativeSendFinger(id, phase.rawValue, Float(x), Float(y))
+    }
+
     func setScreenSize(_ width: Int, _ height: Int) {
         FlameNativeSetScreenSize(Int32(width), Int32(height))
     }
@@ -241,6 +255,7 @@ final class StubJavaRuntime: JavaRuntime {
     }
 
     var isGrabbing: Bool { false }
+    var touchModActive: Bool { false }
     var fps: Int { -1 }
     var availableMemoryMb: Int { -1 }
 
@@ -269,6 +284,9 @@ final class StubJavaRuntime: JavaRuntime {
         record(String(format: "cursor %@%.0f,%.0f", relative ? "Δ" : "", x, y))
     }
     func sendScroll(_ dx: Double, _ dy: Double) { record("scroll \(dy)") }
+    func sendFinger(_ id: UInt64, _ phase: FingerPhase, x: Double, y: Double) {
+        record("finger \(id) \(phase)")
+    }
     func setScreenSize(_ width: Int, _ height: Int) { record("size \(width)×\(height)") }
     func pause() {}
     func stop() {}

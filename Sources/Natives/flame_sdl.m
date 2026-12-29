@@ -209,6 +209,8 @@ typedef union {
              uint8_t button; bool down; uint8_t clicks, padding; float x, y; } button;
     struct { uint32_t type, reserved; uint64_t timestamp; uint32_t windowID, which;
              float x, y; int32_t direction; float mouse_x, mouse_y; int32_t integer_x, integer_y; } wheel;
+    struct { uint32_t type, reserved; uint64_t timestamp, touchID, fingerID;
+             float x, y, dx, dy, pressure; uint32_t windowID; } finger;
     uint8_t padding[128];
 } FlameSDLEvent;
 
@@ -216,6 +218,8 @@ enum {
     FLAME_SDL_KEY_DOWN = 0x300, FLAME_SDL_KEY_UP = 0x301, FLAME_SDL_TEXT_INPUT = 0x303,
     FLAME_SDL_MOUSE_MOTION = 0x400, FLAME_SDL_BUTTON_DOWN = 0x401, FLAME_SDL_BUTTON_UP = 0x402,
     FLAME_SDL_MOUSE_WHEEL = 0x403,
+    FLAME_SDL_FINGER_DOWN = 0x700, FLAME_SDL_FINGER_UP = 0x701,
+    FLAME_SDL_FINGER_MOTION = 0x702, FLAME_SDL_FINGER_CANCELED = 0x703,
 };
 
 static struct {
@@ -227,6 +231,7 @@ static struct {
     void     (*WarpMouseInWindow)(void *, float, float);
     uint32_t (*GetKeyFromScancode)(int32_t, uint16_t, bool);
     void     (*SetModState)(uint16_t);
+    const char *(*GetHint)(const char *);
 } sdl;
 
 /// 게임의 SDL 창. 없으면 NULL — 호출자는 GLFW 경로로 간다(26.2 이하 · 아직 부팅 중).
@@ -248,6 +253,7 @@ static void *flame_sdlWindow(void) {
         FLAME_SDL_LOAD(WarpMouseInWindow);
         FLAME_SDL_LOAD(GetKeyFromScancode);
         FLAME_SDL_LOAD(SetModState);
+        FLAME_SDL_LOAD(GetHint);
         FLAME_SDL_LOAD(PushEvent);   // 마지막 — 이게 서 있으면 나머지도 채워진 것이다
 #undef FLAME_SDL_LOAD
     }
@@ -367,4 +373,37 @@ bool flame_sdl_sendScroll(double dx, double dy) {
 int flame_sdl_isGrabbing(void) {
     void *w = flame_sdlWindow();
     return w ? sdl.GetWindowRelativeMouseMode(w) : -1;
+}
+
+// MARK: - Touch controls (TouchController mod)
+//
+// The mod reads SDL finger events when TOUCHCONTROLLER_PREFER_SDL_PLATFORM is set (GameLauncher
+// sets it). Minecraft itself ignores these events, so they only matter while the mod is running.
+
+/// Whether the TouchController mod is installed and switched on.
+/// The mod sets this SDL hint to "1" while it is active and clears it when it is turned off.
+bool flame_sdl_touchModActive(void) {
+    if (!flame_sdlWindow() || !sdl.GetHint) return false;
+    const char *enabled = sdl.GetHint("TOUCHCONTROLLER_ENABLED");
+    return enabled && strcmp(enabled, "1") == 0;
+}
+
+/// @param phase 0 = down, 1 = moved, 2 = up, 3 = cancelled by iPadOS
+/// @param x,y position inside the game view, from 0 to 1
+void flame_sdl_sendFinger(uint64_t finger, int phase, float x, float y) {
+    void *w = flame_sdlWindow();
+    if (!w || phase < 0 || phase > 3) return;
+
+    static const uint32_t types[4] = {
+        FLAME_SDL_FINGER_DOWN, FLAME_SDL_FINGER_MOTION, FLAME_SDL_FINGER_UP, FLAME_SDL_FINGER_CANCELED,
+    };
+    FlameSDLEvent e = {0};
+    e.finger.type = types[phase];
+    e.finger.touchID = 1;   // one touchscreen; 0 would mean "invalid"
+    e.finger.fingerID = finger;
+    e.finger.x = x;
+    e.finger.y = y;
+    e.finger.pressure = phase < 2 ? 1 : 0;
+    e.finger.windowID = sdl.GetWindowID(w);
+    sdl.PushEvent(&e);
 }

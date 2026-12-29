@@ -313,3 +313,5 @@
 "키우기" = "Larger";
 "되돌리기" = "Reset";
 "지금 배치가 지워지고 처음 배치로 돌아갑니다." = "Your current layout is replaced with the default one.";
+"런처 버튼도 함께 표시" = "Show the launcher's buttons too";
+"TouchController 모드의 조작 버튼과 함께 런처의 화면 버튼도 보여줍니다" = "Keeps the launcher's on-screen buttons next to the TouchController mod's controls";

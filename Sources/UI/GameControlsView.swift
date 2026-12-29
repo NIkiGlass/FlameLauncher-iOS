@@ -16,6 +16,8 @@ struct GameControlsView: View {
     @Binding var visible: Bool
     /// 메뉴/인벤토리 상태 — ESC 버튼만 남긴다.
     let escOnlyMode: Bool
+    /// The TouchController mod draws its own controls in a world, so only the menu button stays.
+    let modControls: Bool
     let fps: Int
     /// jetsam 까지 남은 여유(MB). -1 이면 표시하지 않는다.
     let freeMemoryMb: Int
@@ -48,11 +50,13 @@ struct GameControlsView: View {
                 }
 
                 if visible {
-                    JoystickPad(state: $joystick, center: joystickCenter(in: area),
-                                radius: joystickRadius)
-                        .onChange(of: joystick.activeKeys) { old, new in
-                            applyMoveKeys(old: old, new: new)
-                        }
+                    if !modControls {
+                        JoystickPad(state: $joystick, center: joystickCenter(in: area),
+                                    radius: joystickRadius)
+                            .onChange(of: joystick.activeKeys) { old, new in
+                                applyMoveKeys(old: old, new: new)
+                            }
+                    }
 
                     ForEach(buttons) { button in
                         let rect = KeyMetrics.rect(for: button, in: size)
@@ -74,6 +78,9 @@ struct GameControlsView: View {
         .onChange(of: visible) { _, isVisible in
             if !isVisible { releaseAll() }
         }
+        .onChange(of: modControls) { _, handedOver in
+            if handedOver { releaseAll() }
+        }
         .onDisappear(perform: releaseAll)
     }
 
@@ -90,6 +97,7 @@ struct GameControlsView: View {
                     || $0.glfwCode == LauncherAction.softKeyboard
                     || $0.glfwCode == LauncherAction.menu
             }
+            .filter { escOnlyMode || !modControls || $0.glfwCode == LauncherAction.menu }
     }
 
     private var fpsBadge: some View {

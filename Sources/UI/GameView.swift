@@ -30,6 +30,12 @@ struct GameView: View {
     @State private var fps = -1
     @State private var freeMemoryMb = -1
     @State private var isGrabbing = false
+    @State private var touchModActive = false
+    @AppStorage(GameView.launcherButtonsKey) private var launcherButtons = false
+
+    /// Keeps the launcher's own buttons on screen next to the TouchController mod's controls.
+    static let launcherButtonsKey = "launcherButtonsWithTouchMod"
+
     @State private var showMenu = false
     @State private var showKeyboard = false
 
@@ -68,6 +74,7 @@ struct GameView: View {
                     visible: $controlsVisible,
                     // grab 중이 아니면(메뉴/인벤토리/타이틀) ESC 만 남긴다.
                     escOnlyMode: !isGrabbing,
+                    modControls: touchModActive && !launcherButtons,
                     fps: fps,
                     freeMemoryMb: freeMemoryMb,
                     onMenu: { showMenu = true },
@@ -157,6 +164,7 @@ struct GameView: View {
             InGameMenuView(
                 onDumpThreads: { runtime.dumpThreads() },
                 resolutionPercent: $settings.resolutionScalePercent,
+                touchModActive: touchModActive,
                 onQuit: { quitGame() }
             )
         }
@@ -245,6 +253,7 @@ struct GameView: View {
                 // 26.3+(SDL3): SDL 이 따로 띄운 창을 서피스 안으로 들인다 — 주석은 adoptSDLWindow.
                 let sdlSurfaceReady = surface?.adoptSDLWindow() ?? false
                 isGrabbing = runtime.isGrabbing
+                touchModActive = runtime.touchModActive
                 fps = runtime.fps
                 freeMemoryMb = runtime.availableMemoryMb
                 // 첫 프레임이 나오면 부팅 오버레이를 내린다.

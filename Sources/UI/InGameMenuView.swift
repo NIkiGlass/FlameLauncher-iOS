@@ -9,33 +9,27 @@ import SwiftUI
 ///  4) 소리 출력 (내장 스피커 고정 여부)
 ///  5) 게임 종료
 ///
-/// 온라인 LAN(Terracotta)도 여기 있다. 런처 왼쪽 메뉴가 아니라 **인게임 메뉴**에 둔 이유는
-/// 쓰는 순간이 게임 안이기 때문이다 — 월드를 열고 `ESC → LAN 에 공개` 를 누른 **다음에**
-/// 방을 열어야 하고, 참가할 때 받은 주소는 게임의 서버 목록에 바로 넣어야 한다.
-/// 런처 화면에 있으면 그때마다 게임을 빠져나와야 한다.
-///
-/// ⚠️ TUN 은 쓰지 않는다. iOS 에서 TUN 은 NetworkExtension 뿐이고 그 권한은 무료 개발자
-///    계정으로 서명되지 않는다. EasyTier 의 no-TUN 모드로 도므로 방장 노릇은 그대로 되고,
-///    참가는 주소를 직접 넣어야 한다.
+/// This fork leaves out Online LAN (Terracotta), so its card is gone from this menu.
 struct InGameMenuView: View {
     /// 자바 스레드 덤프를 로그에 남긴다. 부팅이나 화면이 멈췄을 때 쓴다.
     let onDumpThreads: () -> Void
     /// 렌더 해상도(%). 게임이 도는 중에 바꿔도 바로 먹는다 —
     /// 프레임버퍼가 다시 잡히고 GLFW 리사이즈가 게임에 전달된다.
     @Binding var resolutionPercent: Int
+    let touchModActive: Bool
     let onQuit: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var dumped = false
     @AppStorage(GameAudio.builtInOnlyKey) private var builtInOnly = true
-    @State private var terracotta = Terracotta.shared
+    @AppStorage(GameView.launcherButtonsKey) private var launcherButtons = false
 
     var body: some View {
         NavigationStack {
             PixelScreen(String(localized: "인게임 설정"), closes: true) {
                 ScrollView {
                     VStack(spacing: 14) {
-                        multiplayerCard
+                        if touchModActive { touchCard }
                         resolutionCard
                         soundCard
                         diagnosticsCard
@@ -52,40 +46,20 @@ struct InGameMenuView: View {
         .modifier(WidePresentation())
     }
 
-    /// 온라인 LAN 진입. 상태를 여기서 한 줄로 보여주고, 자세한 조작은 다음 화면에서 한다.
-    private var multiplayerCard: some View {
-        NavigationLink {
-            TerracottaView()
-        } label: {
-            HStack(spacing: 12) {
-                PixelIcon.signal.view(20)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("온라인 LAN")
-                        .font(.flame(size: 14, weight: .bold))
-                        .foregroundStyle(FlameColor.textMain)
-                    Text(multiplayerSubtitle)
-                        .font(.flame(size: 11))
-                        .foregroundStyle(FlameColor.textSub)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                PixelIcon.forward.view(12)
+    /// Only shown while the TouchController mod is running: its controls replace the launcher's.
+    private var touchCard: some View {
+        Toggle(isOn: $launcherButtons) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("런처 버튼도 함께 표시")
+                    .font(.flame(size: 14, weight: .bold)).foregroundStyle(FlameColor.textMain)
+                Text("TouchController 모드의 조작 버튼과 함께 런처의 화면 버튼도 보여줍니다")
+                    .font(.flame(size: 11)).foregroundStyle(FlameColor.textSub)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .pixelBox(.panel)
         }
-        .buttonStyle(.plain)
-    }
-
-    private var multiplayerSubtitle: String {
-        switch terracotta.state {
-        case .hostOK(let room):  return String(localized: "방 열림 · \(room)")
-        case .guestOK:           return String(localized: "연결됨")
-        case .failed(let why):   return why
-        case .stopped:           return String(localized: "월드를 LAN 에 공개한 뒤 방을 여세요")
-        default:                 return String(localized: "방 코드로 친구와 함께 하기")
-        }
+        .toggleStyle(PixelToggleStyle())
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pixelBox(.panel)
     }
 
     private var resolutionCard: some View {
